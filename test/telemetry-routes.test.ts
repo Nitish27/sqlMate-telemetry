@@ -9,6 +9,20 @@ const testEnv: Bindings = {
   NODE_ENV: "test",
 };
 
+// What a route stores must hold no IP field and nothing computed from the address, such as its hash.
+const expectNothingFromTheIp = async (stored: unknown, ip: string) => {
+  expect(stored).toBeDefined();
+  const record = stored as Record<string, unknown>;
+  expect(Object.keys(record).filter((key) => /ip/i.test(key))).toEqual([]);
+  const ipSha256 = Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip))),
+    (byte) => byte.toString(16).padStart(2, "0")
+  ).join("");
+  const text = JSON.stringify(record);
+  expect(text).not.toContain(ip);
+  expect(text).not.toContain(ipSha256);
+};
+
 describe("telemetry routes", () => {
   it("rejects invalid telemetry payloads", async () => {
     const app = createApp();
@@ -33,9 +47,8 @@ describe("telemetry routes", () => {
     });
   });
 
-  it("accepts session telemetry and hashes the client IP", async () => {
+  it("accepts session telemetry and stores nothing derived from the client's IP address", async () => {
     const createDbMock = vi.fn(() => ({ name: "db" }));
-    const hashIpAddressMock = vi.fn(async () => "hashed-ip");
     const upsertInstallationMock = vi.fn(async () => undefined);
     const acceptedAt = new Date("2026-06-17T10:00:00.000Z");
 
@@ -44,7 +57,6 @@ describe("telemetry routes", () => {
       "/test/telemetry",
       buildTelemetryRouter({
         createDb: createDbMock as never,
-        hashIpAddress: hashIpAddressMock,
         upsertInstallation: upsertInstallationMock as never,
         now: () => acceptedAt,
       })
@@ -57,6 +69,7 @@ describe("telemetry routes", () => {
         headers: {
           "content-type": "application/json",
           "x-forwarded-for": "203.0.113.10, 198.51.100.4",
+          "cf-connecting-ip": "203.0.113.10",
         },
         body: JSON.stringify({
           installation_id: "11111111-1111-4111-8111-111111111111",
@@ -76,7 +89,6 @@ describe("telemetry routes", () => {
     });
 
     expect(createDbMock).toHaveBeenCalledWith(testEnv);
-    expect(hashIpAddressMock).toHaveBeenCalledWith("203.0.113.10");
     expect(upsertInstallationMock).toHaveBeenCalledWith(
       { name: "db" },
       {
@@ -84,16 +96,15 @@ describe("telemetry routes", () => {
         appVersion: "0.4.1",
         platform: "macos",
         channel: "dmg",
-        lastSeenIpHash: "hashed-ip",
         isHeartbeat: false,
         now: acceptedAt,
       }
     );
+    await expectNothingFromTheIp((upsertInstallationMock.mock.calls as unknown[][])[0]?.[1], "203.0.113.10");
   });
 
   it("marks heartbeat telemetry as a heartbeat event", async () => {
     const createDbMock = vi.fn(() => ({ name: "db" }));
-    const hashIpAddressMock = vi.fn(async () => null);
     const upsertInstallationMock = vi.fn(async () => undefined);
     const acceptedAt = new Date("2026-06-17T10:03:00.000Z");
 
@@ -102,7 +113,6 @@ describe("telemetry routes", () => {
       "/test/telemetry",
       buildTelemetryRouter({
         createDb: createDbMock as never,
-        hashIpAddress: hashIpAddressMock,
         upsertInstallation: upsertInstallationMock as never,
         now: () => acceptedAt,
       })
@@ -140,9 +150,8 @@ describe("telemetry routes", () => {
     );
   });
 
-  it("accepts download telemetry from the landing page", async () => {
+  it("accepts download telemetry from the landing page, storing nothing from the IP address", async () => {
     const createDbMock = vi.fn(() => ({ name: "db" }));
-    const hashIpAddressMock = vi.fn(async () => "hashed-ip");
     const recordDownloadClickMock = vi.fn(async () => undefined);
     const acceptedAt = new Date("2026-06-18T10:00:00.000Z");
 
@@ -151,7 +160,6 @@ describe("telemetry routes", () => {
       "/test/telemetry",
       buildTelemetryRouter({
         createDb: createDbMock as never,
-        hashIpAddress: hashIpAddressMock,
         recordDownloadClick: recordDownloadClickMock as never,
         now: () => acceptedAt,
       })
@@ -165,6 +173,7 @@ describe("telemetry routes", () => {
           origin: "https://sqlmate.io",
           "content-type": "application/json",
           "x-forwarded-for": "203.0.113.44",
+          "cf-connecting-ip": "203.0.113.44",
         },
         body: JSON.stringify({
           source: "landing",
@@ -189,10 +198,10 @@ describe("telemetry routes", () => {
         source: "landing",
         channel: "dmg",
         appVersion: "0.4.1",
-        lastSeenIpHash: "hashed-ip",
         now: acceptedAt,
       }
     );
+    await expectNothingFromTheIp((recordDownloadClickMock.mock.calls as unknown[][])[0]?.[1], "203.0.113.44");
   });
 
   it("rejects invalid download lead payloads", async () => {
@@ -220,9 +229,8 @@ describe("telemetry routes", () => {
     });
   });
 
-  it("accepts a download lead and stores it with the client IP hash", async () => {
+  it("accepts a download lead and stores nothing from the IP address", async () => {
     const createDbMock = vi.fn(() => ({ name: "db" }));
-    const hashIpAddressMock = vi.fn(async () => "hashed-ip");
     const recordDownloadLeadMock = vi.fn(async () => undefined);
     const acceptedAt = new Date("2026-06-18T11:00:00.000Z");
 
@@ -231,7 +239,6 @@ describe("telemetry routes", () => {
       "/test/telemetry",
       buildTelemetryRouter({
         createDb: createDbMock as never,
-        hashIpAddress: hashIpAddressMock,
         recordDownloadLead: recordDownloadLeadMock as never,
         now: () => acceptedAt,
       })
@@ -245,6 +252,7 @@ describe("telemetry routes", () => {
           origin: "https://sqlmate.io",
           "content-type": "application/json",
           "x-forwarded-for": "203.0.113.77",
+          "cf-connecting-ip": "203.0.113.77",
         },
         body: JSON.stringify({
           name: "Nitish",
@@ -275,9 +283,9 @@ describe("telemetry routes", () => {
         source: "landing",
         channel: "dmg",
         appVersion: "0.4.1",
-        lastSeenIpHash: "hashed-ip",
         now: acceptedAt,
       }
     );
+    await expectNothingFromTheIp((recordDownloadLeadMock.mock.calls as unknown[][])[0]?.[1], "203.0.113.77");
   });
 });

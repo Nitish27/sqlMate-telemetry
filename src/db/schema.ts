@@ -14,7 +14,6 @@ export const installations = pgTable(
     appVersion: text("app_version"),
     platform: text("platform").default("macos").notNull(),
     channel: text("channel"),
-    lastSeenIpHash: text("last_seen_ip_hash"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -36,7 +35,6 @@ export const downloadClicks = pgTable(
     source: text("source").notNull(),
     channel: text("channel").notNull(),
     appVersion: text("app_version"),
-    lastSeenIpHash: text("last_seen_ip_hash"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -58,7 +56,6 @@ export const downloadLeads = pgTable(
     source: text("source").notNull(),
     channel: text("channel").notNull(),
     appVersion: text("app_version"),
-    lastSeenIpHash: text("last_seen_ip_hash"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

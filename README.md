@@ -43,6 +43,14 @@ It will not support:
 - detailed event analytics beyond install/activity tracking
 - vendor forwarding to PostHog or Mixpanel
 
+## What is stored
+
+- `installations`: the app's random installation ID, its version, platform and distribution channel, and when the installation was first seen, last seen and last sent a heartbeat.
+- `download_clicks`: which download button was used on the website (source, channel, version) and when.
+- `download_leads`: the name, email address and usage type someone chose to submit on the website, with the download source, channel and version.
+
+The database keeps nothing derived from a visitor's IP address. Migration `0003` removed the `last_seen_ip_hash` columns and the hashes they held. Cloudflare, which runs the service, sees connection IP addresses as any host does; the service does not log requests.
+
 ## Core Metric Definitions
 
 - `total_installs_opened`: count of unique `installation_id` values ever seen

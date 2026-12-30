@@ -6,7 +6,6 @@ export interface UpsertInstallationInput {
   appVersion?: string | null;
   platform: string;
   channel?: string | null;
-  lastSeenIpHash?: string | null;
   isHeartbeat: boolean;
   now?: Date;
 }
@@ -27,7 +26,6 @@ export const upsertInstallation = async (
       appVersion: input.appVersion ?? null,
       platform: input.platform,
       channel: input.channel ?? null,
-      lastSeenIpHash: input.lastSeenIpHash ?? null,
       createdAt: now,
       updatedAt: now,
     })
@@ -39,7 +37,6 @@ export const upsertInstallation = async (
         appVersion: input.appVersion ?? null,
         platform: input.platform,
         channel: input.channel ?? null,
-        lastSeenIpHash: input.lastSeenIpHash ?? null,
         updatedAt: now,
       },
     });

@@ -3,7 +3,6 @@ import { z } from "zod";
 
 import { createDb } from "../db/client";
 import type { Bindings } from "../env";
-import { hashIpAddress } from "../lib/hash";
 import { recordDownloadClick } from "../lib/record-download-click";
 import { recordDownloadLead } from "../lib/record-download-lead";
 import { upsertInstallation } from "../lib/upsert-installation";
@@ -32,7 +31,6 @@ const downloadLeadPayloadSchema = z.object({
 
 type TelemetryRouteDependencies = {
   createDb?: typeof createDb;
-  hashIpAddress?: typeof hashIpAddress;
   upsertInstallation?: typeof upsertInstallation;
   recordDownloadClick?: typeof recordDownloadClick;
   recordDownloadLead?: typeof recordDownloadLead;
@@ -44,19 +42,6 @@ const DOWNLOAD_ALLOWED_ORIGINS = new Set([
   "http://localhost:3000",
   "http://127.0.0.1:3000",
 ]);
-
-const getClientIp = (request: Request): string | null => {
-  const forwarded = request.headers.get("x-forwarded-for");
-
-  if (forwarded) {
-    const firstForwarded = forwarded.split(",")[0]?.trim();
-    if (firstForwarded) {
-      return firstForwarded;
-    }
-  }
-
-  return request.headers.get("cf-connecting-ip");
-};
 
 const validationErrorResponse = (message: string) =>
   Response.json(
@@ -91,14 +76,12 @@ const createTelemetryHandler =
 
     const requestTime = dependencies.now();
     const db = dependencies.createDb(c.env);
-    const lastSeenIpHash = await dependencies.hashIpAddress(getClientIp(c.req.raw));
 
     await dependencies.upsertInstallation(db, {
       installationId: parsed.data.installation_id,
       appVersion: parsed.data.app_version ?? null,
       platform: parsed.data.platform,
       channel: parsed.data.channel ?? null,
-      lastSeenIpHash,
       isHeartbeat,
       now: requestTime,
     });
@@ -130,13 +113,11 @@ const createDownloadHandler =
 
     const requestTime = dependencies.now();
     const db = dependencies.createDb(c.env);
-    const lastSeenIpHash = await dependencies.hashIpAddress(getClientIp(c.req.raw));
 
     await dependencies.recordDownloadClick(db, {
       source: parsed.data.source,
       channel: parsed.data.channel,
       appVersion: parsed.data.version ?? null,
-      lastSeenIpHash,
       now: requestTime,
     });
 
@@ -170,7 +151,6 @@ const createDownloadLeadHandler =
 
     const requestTime = dependencies.now();
     const db = dependencies.createDb(c.env);
-    const lastSeenIpHash = await dependencies.hashIpAddress(getClientIp(c.req.raw));
 
     await dependencies.recordDownloadLead(db, {
       name: parsed.data.name ?? null,
@@ -179,7 +159,6 @@ const createDownloadLeadHandler =
       source: parsed.data.source,
       channel: parsed.data.channel,
       appVersion: parsed.data.version ?? null,
-      lastSeenIpHash,
       now: requestTime,
     });
 
@@ -199,7 +178,6 @@ const createDownloadLeadHandler =
 export const buildTelemetryRouter = (overrides: TelemetryRouteDependencies = {}) => {
   const dependencies: Required<TelemetryRouteDependencies> = {
     createDb: overrides.createDb ?? createDb,
-    hashIpAddress: overrides.hashIpAddress ?? hashIpAddress,
     upsertInstallation: overrides.upsertInstallation ?? upsertInstallation,
     recordDownloadClick: overrides.recordDownloadClick ?? recordDownloadClick,
     recordDownloadLead: overrides.recordDownloadLead ?? recordDownloadLead,
