@@ -8,7 +8,6 @@ export interface RecordDownloadLeadInput {
   source: string;
   channel: string;
   appVersion?: string | null;
-  lastSeenIpHash?: string | null;
   now?: Date;
 }
 
@@ -25,7 +24,6 @@ export const recordDownloadLead = async (
     source: input.source,
     channel: input.channel,
     appVersion: input.appVersion ?? null,
-    lastSeenIpHash: input.lastSeenIpHash ?? null,
     createdAt: now,
   });
 };

@@ -77,7 +77,6 @@ Create the first database table:
   - `app_version` text nullable
   - `platform` text not null default `'macos'`
   - `channel` text nullable
-  - `last_seen_ip_hash` text nullable
   - `created_at` timestamp not null
   - `updated_at` timestamp not null
 
@@ -89,7 +88,7 @@ Add indexes for:
 DO NOT:
 - add user accounts or auth in the MVP
 - add event-log tables yet unless the install-state table proves insufficient
-- collect raw IP addresses permanently; if IP-based abuse controls are needed later, hash them before storage
+- store IP addresses or anything derived from them, hashes included: an unsalted hash of an IPv4 address can be reversed by trying every address
 
 **Verify:**
 ```bash
@@ -165,7 +164,7 @@ Implement metrics with SQL driven by timestamps:
 DO NOT:
 - make the public endpoint return per-install or per-version raw data
 - expose installation identifiers publicly
-- add complex anti-abuse logic to the MVP beyond basic validation and optional hashed-IP rate limiting hooks
+- add complex anti-abuse logic to the MVP beyond basic validation
 
 **Verify:**
 ```bash
